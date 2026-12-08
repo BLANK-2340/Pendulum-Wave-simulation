@@ -19,7 +19,7 @@ python -m pip install "Pillow>=10,<13"
 ```
 
 The verifier exports committed `HEAD` into a temporary directory. It runs all
-twenty-four tests with warnings treated as errors, compiles Python bytecode,
+thirty tests with warnings treated as errors, compiles Python bytecode,
 executes two byte-identical CSV exports, two byte-identical convergence reports,
 two byte-identical structured convergence artifacts, two byte-identical
 energy-drift artifacts, two byte-identical evidence manifests, and two
@@ -46,6 +46,12 @@ are refused. A completed CSV is published with a same-directory, no-replace hard
 link; invalid simulation parameters or failed generation do not publish a CSV.
 Omit `--output` for streaming stdout. See [CSV safety](CSV_SAFETY.md) for the
 failure tests, compatibility change and filesystem limits.
+
+GIF `--output` also requires a new path and publishes only completed encoded
+bytes without replacing existing paths. The Python rendering API requires actual
+integers for frame rate, substeps and dimensions. See [GIF safety](GIF_SAFETY.md)
+for the encoder-failure tests and limits. The original root renderer and GIF are
+not changed.
 
 ## Architecture
 

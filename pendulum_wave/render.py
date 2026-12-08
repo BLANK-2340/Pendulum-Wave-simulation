@@ -4,7 +4,9 @@ from __future__ import annotations
 import argparse
 import colorsys
 import math
+import os
 from pathlib import Path
+import tempfile
 from .physics import PendulumSpec, State, WaveConfig, make_specs, simulate
 
 
@@ -31,15 +33,19 @@ def render_gif(output: Path, config: WaveConfig, duration: float = 4.0,
     Pillow is imported lazily so the numerical core and CSV CLI remain
     dependency-free.
     """
-    if not 1 <= fps <= 120 or not 1 <= substeps <= 32:
+    if (type(fps) is not int or type(substeps) is not int
+            or not 1 <= fps <= 120 or not 1 <= substeps <= 32):
         raise ValueError("fps must be in [1,120] and substeps in [1,32]")
-    if not 200 <= width <= 4096 or not 200 <= height <= 4096:
+    if (type(width) is not int or type(height) is not int
+            or not 200 <= width <= 4096 or not 200 <= height <= 4096):
         raise ValueError("width and height must be in [200,4096]")
     if not math.isfinite(duration) or not 0.0 <= duration <= 60.0:
         raise ValueError("duration must be finite and in [0,60]")
     frame_count = math.floor(duration * fps) + 1
     if frame_count * width * height > 100_000_000:
         raise ValueError("render exceeds the 100-million-pixel in-memory safety limit")
+    if os.path.lexists(output):
+        raise FileExistsError(f"output path already exists: {output}")
     try:
         from PIL import Image, ImageDraw
     except ImportError as error:
@@ -72,14 +78,25 @@ def render_gif(output: Path, config: WaveConfig, duration: float = 4.0,
         draw.text((12, 12), f"t={time_s:.2f}s", fill=(225, 232, 248))
         frames.append(image)
     output.parent.mkdir(parents=True, exist_ok=True)
-    frames[0].save(output, save_all=True, append_images=frames[1:],
-                   duration=round(1000 / fps), loop=0, optimize=False)
+    handle = tempfile.NamedTemporaryFile(mode="w+b", dir=output.parent,
+                                         prefix=".pendulum-gif-", delete=False)
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            frames[0].save(handle, format="GIF", save_all=True, append_images=frames[1:],
+                           duration=round(1000 / fps), loop=0, optimize=False)
+        # Publish complete bytes without replacing even a concurrently created
+        # destination. The temporary file is on the same filesystem.
+        os.link(temporary, output)
+    finally:
+        temporary.unlink()
     return len(frames)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("headless_pendulum_wave.gif"))
+    parser.add_argument("--output", type=Path, default=Path("headless_pendulum_wave.gif"),
+                        help="new GIF path; existing paths are refused")
     parser.add_argument("--duration", type=float, default=4.0)
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--substeps", type=int, default=4)
