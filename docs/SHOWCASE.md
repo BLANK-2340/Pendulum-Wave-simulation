@@ -19,7 +19,7 @@ python -m pip install "Pillow>=10,<13"
 ```
 
 The verifier exports committed `HEAD` into a temporary directory. It runs all
-eighteen tests with warnings treated as errors, compiles Python bytecode,
+twenty-four tests with warnings treated as errors, compiles Python bytecode,
 executes two byte-identical CSV exports, two byte-identical convergence reports,
 two byte-identical structured convergence artifacts, two byte-identical
 energy-drift artifacts, two byte-identical evidence manifests, and two
@@ -40,6 +40,12 @@ hashes, then checks the CSV time grid and GIF format, dimensions and frame count
 | Evidence validator | `python -m pendulum_wave.evidence` | Strict schemas and independent numeric recomputation of both committed artifacts |
 | Evidence manifest | `python -m pendulum_wave.manifest --validate` | Regenerates artifact identities, scopes and SHA-256 hashes, then requires an exact match |
 | Complete verification | `./scripts/verify_showcase.sh` | Isolated committed archive plus deterministic artifacts |
+
+CSV `--output` now requires a new path. Existing files, directories and symlinks
+are refused. A completed CSV is published with a same-directory, no-replace hard
+link; invalid simulation parameters or failed generation do not publish a CSV.
+Omit `--output` for streaming stdout. See [CSV safety](CSV_SAFETY.md) for the
+failure tests, compatibility change and filesystem limits.
 
 ## Architecture
 
