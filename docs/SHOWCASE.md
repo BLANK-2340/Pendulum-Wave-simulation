@@ -19,7 +19,7 @@ python -m pip install "Pillow>=10,<13"
 ```
 
 The verifier exports committed `HEAD` into a temporary directory. It runs all
-thirty tests with warnings treated as errors, compiles Python bytecode,
+thirty-six tests with warnings treated as errors, compiles Python bytecode,
 executes two byte-identical CSV exports, two byte-identical convergence reports,
 two byte-identical structured convergence artifacts, two byte-identical
 energy-drift artifacts, two byte-identical evidence manifests, and two
@@ -52,6 +52,11 @@ bytes without replacing existing paths. The Python rendering API requires actual
 integers for frame rate, substeps and dimensions. See [GIF safety](GIF_SAFETY.md)
 for the encoder-failure tests and limits. The original root renderer and GIF are
 not changed.
+
+Configuration and schedule construction now reject invalid field types and
+unrepresentable periods, lengths or `gravity/length` coefficients before states
+are yielded. The original arithmetic is retained for valid schedules. See
+[configuration boundaries](CONFIG_BOUNDARIES.md) for independent checks and limits.
 
 ## Architecture
 

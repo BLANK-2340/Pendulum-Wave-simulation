@@ -17,14 +17,18 @@ class WaveConfig:
 
     def __post_init__(self) -> None:
         values = (self.gravity, self.sync_time, self.initial_angle, self.damping)
-        if not all(math.isfinite(value) for value in values):
-            raise ValueError("configuration values must be finite")
-        if not 1 <= self.count <= 10_000:
+        try:
+            finite = all(type(value) in (int, float) and math.isfinite(value) for value in values)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise ValueError("configuration values must be finite Python int/float numbers, not bool")
+        if type(self.count) is not int or not 1 <= self.count <= 10_000:
             raise ValueError("count must be in [1, 10000]")
         if self.gravity <= 0.0 or self.sync_time <= 0.0:
             raise ValueError("gravity and sync_time must be positive")
-        if self.base_oscillations <= 0:
-            raise ValueError("base_oscillations must be positive")
+        if type(self.base_oscillations) is not int or self.base_oscillations <= 0:
+            raise ValueError("base_oscillations must be a positive integer")
         if self.damping < 0.0:
             raise ValueError("damping must be non-negative")
 
@@ -48,8 +52,17 @@ def make_specs(config: WaveConfig) -> tuple[PendulumSpec, ...]:
     specs = []
     for index in range(config.count):
         oscillations = config.base_oscillations + index
-        period = config.sync_time / oscillations
-        length = config.gravity * (period / (2.0 * math.pi)) ** 2
+        try:
+            period = config.sync_time / oscillations
+            length = config.gravity * (period / (2.0 * math.pi)) ** 2
+        except OverflowError as error:
+            raise ValueError(f"pendulum {index}: derived schedule overflows") from error
+        if (not math.isfinite(period) or period <= 0.0
+                or not math.isfinite(length) or length <= 0.0):
+            raise ValueError(f"pendulum {index}: period and length must be finite and positive")
+        frequency_squared = config.gravity / length
+        if not math.isfinite(frequency_squared) or frequency_squared <= 0.0:
+            raise ValueError(f"pendulum {index}: gravity/length must be finite and positive")
         specs.append(PendulumSpec(index, oscillations, period, length))
     return tuple(specs)
 
