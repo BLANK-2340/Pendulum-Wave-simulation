@@ -19,7 +19,7 @@ python -m pip install "Pillow>=10,<13"
 ```
 
 The verifier exports committed `HEAD` into a temporary directory. It runs all
-thirty-six tests with warnings treated as errors, compiles Python bytecode,
+forty-two tests with warnings treated as errors, compiles Python bytecode,
 executes two byte-identical CSV exports, two byte-identical convergence reports,
 two byte-identical structured convergence artifacts, two byte-identical
 energy-drift artifacts, two byte-identical evidence manifests, and two
@@ -57,6 +57,11 @@ Configuration and schedule construction now reject invalid field types and
 unrepresentable periods, lengths or `gravity/length` coefficients before states
 are yielded. The original arithmetic is retained for valid schedules. See
 [configuration boundaries](CONFIG_BOUNDARIES.md) for independent checks and limits.
+
+Direct RK4 steps reject invalid state values, invalid lengths and nonfinite
+stage/returned values rather than silently returning NaN or infinity. See
+[RK4 boundary checks](RK4_BOUNDARIES.md). These guards do not establish stability
+or accuracy for arbitrary time steps.
 
 ## Architecture
 

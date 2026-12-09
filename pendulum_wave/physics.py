@@ -67,28 +67,57 @@ def make_specs(config: WaveConfig) -> tuple[PendulumSpec, ...]:
     return tuple(specs)
 
 
+def _finite_scalar(value: object) -> bool:
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _require_finite_state(state: State) -> None:
+    if (not isinstance(state, State) or not _finite_scalar(state.theta)
+            or not _finite_scalar(state.omega)):
+        raise ValueError("RK4 states and derivatives must contain finite int/float numbers, not bool")
+
+
 def _derivative(state: State, spec: PendulumSpec, config: WaveConfig) -> State:
-    return State(
+    _require_finite_state(state)
+    result = State(
         state.omega,
         -(config.gravity / spec.length) * math.sin(state.theta) - config.damping * state.omega,
     )
+    _require_finite_state(result)
+    return result
 
 
 def rk4_step(state: State, spec: PendulumSpec, config: WaveConfig, dt: float) -> State:
     """Advance one independent nonlinear pendulum by one RK4 step."""
-    if not math.isfinite(dt) or dt <= 0.0:
+    if not _finite_scalar(dt) or dt <= 0.0:
         raise ValueError("dt must be finite and positive")
-    k1 = _derivative(state, spec, config)
-    k2 = _derivative(State(state.theta + 0.5 * dt * k1.theta,
-                           state.omega + 0.5 * dt * k1.omega), spec, config)
-    k3 = _derivative(State(state.theta + 0.5 * dt * k2.theta,
-                           state.omega + 0.5 * dt * k2.omega), spec, config)
-    k4 = _derivative(State(state.theta + dt * k3.theta,
-                           state.omega + dt * k3.omega), spec, config)
-    return State(
-        state.theta + dt * (k1.theta + 2.0 * k2.theta + 2.0 * k3.theta + k4.theta) / 6.0,
-        state.omega + dt * (k1.omega + 2.0 * k2.omega + 2.0 * k3.omega + k4.omega) / 6.0,
-    )
+    if not isinstance(config, WaveConfig):
+        raise ValueError("config must be a WaveConfig")
+    if (not isinstance(spec, PendulumSpec) or not _finite_scalar(spec.length)
+            or spec.length <= 0.0):
+        raise ValueError("spec must have a finite positive numeric length")
+    coefficient = config.gravity / spec.length
+    if not math.isfinite(coefficient) or coefficient <= 0.0:
+        raise ValueError("gravity/length must be finite and positive")
+    try:
+        k1 = _derivative(state, spec, config)
+        k2 = _derivative(State(state.theta + 0.5 * dt * k1.theta,
+                               state.omega + 0.5 * dt * k1.omega), spec, config)
+        k3 = _derivative(State(state.theta + 0.5 * dt * k2.theta,
+                               state.omega + 0.5 * dt * k2.omega), spec, config)
+        k4 = _derivative(State(state.theta + dt * k3.theta,
+                               state.omega + dt * k3.omega), spec, config)
+        result = State(
+            state.theta + dt * (k1.theta + 2.0 * k2.theta + 2.0 * k3.theta + k4.theta) / 6.0,
+            state.omega + dt * (k1.omega + 2.0 * k2.omega + 2.0 * k3.omega + k4.omega) / 6.0,
+        )
+    except OverflowError as error:
+        raise ValueError("RK4 arithmetic overflowed") from error
+    _require_finite_state(result)
+    return result
 
 
 def energy(state: State, spec: PendulumSpec, gravity: float = 9.81) -> float:
